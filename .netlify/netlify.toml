@@ -1,14 +1,13 @@
+functionsDirectory = "/home/runner/work/ownstreet-lab/ownstreet-lab/netlify/functions"
+functionsDirectoryOrigin = "default"
 plugins = []
 headers = []
 redirects = []
 
-[functions]
-
-[functions."*"]
-
 [build]
 publish = "/home/runner/work/ownstreet-lab/ownstreet-lab"
 publishOrigin = "default"
+functions = "/home/runner/work/ownstreet-lab/ownstreet-lab/netlify/functions"
 
 [build.environment]
 
@@ -23,3 +22,7 @@ publishOrigin = "default"
 [build.processing.js]
 
 [build.services]
+
+[functions]
+
+[functions."*"]

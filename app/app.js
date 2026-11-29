@@ -7,10 +7,12 @@ import { COLORS, PERSONS, STYLES, latinOf, drawLogo, makeCard, shareCanvas, file
 const $ = (id) => document.getElementById(id);
 const STORE_KEY = "naegabrand:v1";
 
-const WORD_EXAMPLES = ["다정", "하늘", "산책", "고양이", "새벽", "웃음", "바다", "커피"];
+// 아래 두 값은 "기본값"이다. 예시 데이터(app/examples.js ← docs/naegabrand/examples.json)를 읽으면 바뀌고,
+// 못 읽으면 그대로 쓴다 (입력창과 [다음]은 데이터와 상관없이 항상 산다).
+let WORD_EXAMPLES = ["다정", "하늘", "산책", "고양이", "새벽", "웃음", "바다", "커피"];
 
 // 막힐 때 단서 질문 — 의장 답은 의장이 2026-11-20 직접 준 것 (docs/naegabrand/example-chair.md)
-const CLUES = [
+let CLUES = [
   ["오늘을 색 하나로 말하면?", "하늘색"],
   ["하루 중에 제일 좋아하는 시간은?", "잠들기 전"],
   ["요즘 제일 많이 쓰는 이모지는?", "스마일(웃는)"],
@@ -19,7 +21,7 @@ const CLUES = [
   ["친구들이 너한테 자주 하는 말은?", "다정하다"],
   ["최근에 \"오, 이거 좋다\" 하고 저장해 둔 건?", "고양이 이야기"],
   ["주말에 아무 계획 없으면 제일 먼저 하는 건?", "전시회 보러 가기"],
-];
+].map(([q, a]) => ({ q, a, fictional: false }));
 
 const state = { word: "", person: null, personText: "", color: null, name: "", style: "bold" };
 
@@ -58,11 +60,29 @@ function show(step) {
 }
 
 // ---------- 01 단어 ----------
+let renderWordChips = () => {};
+
+// 예시 데이터 읽기. 파일이 없거나 깨졌거나 비어 있으면 기본값 그대로 (가짜 예시를 만들지 않는다).
+async function loadExamples() {
+  try {
+    const m = await import("./examples.js");
+    const words = m.readStartWords();
+    const clues = m.readClues();
+    if (words) WORD_EXAMPLES = words;
+    if (clues.length) CLUES = clues;
+    renderWordChips();
+  } catch (_) { /* 기본값으로 계속 */ }
+}
+
 function setupStep1() {
   const input = $("wordInput");
   input.value = state.word || "";
   const box = $("wordChips");
-  WORD_EXAMPLES.forEach((w) => box.appendChild(chip(w, () => { input.value = w; input.focus(); })));
+  renderWordChips = () => {
+    box.textContent = "";
+    WORD_EXAMPLES.forEach((w) => box.appendChild(chip(w, () => { input.value = w; input.focus(); })));
+  };
+  renderWordChips();
   const go = () => {
     const w = input.value.trim();
     if (!w) { toast("단어 하나만 적어 줘"); input.focus(); return; }
@@ -77,9 +97,13 @@ function setupStep1() {
 
   let clueIdx = Math.floor(Math.random() * CLUES.length);
   const showClue = () => {
-    const [q, a] = CLUES[clueIdx % CLUES.length];
+    if (!CLUES.length) return;
+    const { q, a, fictional } = CLUES[clueIdx % CLUES.length];
     $("clueQ").textContent = q;
-    $("clueA").textContent = `의장은 "${a}"라고 답했어. 너는? 떠오른 답이 곧 네 단어야.`;
+    // 의장이 직접 준 답은 의장 답으로, 가상 답은 "가상 예시"라고 밝힌다.
+    $("clueA").textContent = fictional
+      ? `(가상 예시) "${a}" 같은 답도 있어. 너는? 떠오른 답이 곧 네 단어야.`
+      : `의장은 "${a}"라고 답했어. 너는? 떠오른 답이 곧 네 단어야.`;
     $("clueBox").hidden = false;
   };
   $("stuckBtn").addEventListener("click", showClue);
@@ -249,3 +273,4 @@ function init() {
   fontsReady();
 }
 init();
+loadExamples();
