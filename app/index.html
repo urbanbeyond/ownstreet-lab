@@ -40,17 +40,37 @@
       <button type="button" class="btn btn-ink" id="wordNext">다음</button>
     </div>
     <div class="chips" id="wordChips" aria-label="예시 단어"></div>
+    <div class="cards-head" id="cardsHead" hidden>
+      <span class="cards-title">이런 시작도 있어</span>
+      <button type="button" class="link" id="wordClear" hidden>지우기</button>
+    </div>
+    <div class="cards" id="cardRow" role="list" aria-label="예시 카드" hidden></div>
     <div class="example">
       <span class="example-tag">의장 예시</span>
       <span>의장은 <b>"다정"</b>으로 시작했어. 친구들이 자주 하는 말이래.</span>
     </div>
-    <button type="button" class="link" id="stuckBtn">막혔어? 질문 하나 던져 줄게</button>
-    <div class="clue" id="clueBox" hidden>
-      <p class="clue-q" id="clueQ"></p>
-      <p class="clue-a" id="clueA"></p>
-      <button type="button" class="link" id="clueNext">다른 질문</button>
-    </div>
+    <button type="button" class="btn btn-line btn-block btn-stuck" id="stuckBtn" aria-haspopup="dialog">아무 단어도 안 떠올라</button>
   </section>
+
+  <!-- 막힐 때 시트 (01) -->
+  <div class="sheet" id="sheet" hidden>
+    <div class="sheet-back" id="sheetBack"></div>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <h2 class="sheet-title" id="sheetTitle">괜찮아, 질문 하나만</h2>
+      <div id="sheetFirst" hidden>
+        <p class="clue-q" id="firstQ"></p>
+        <div class="chips" id="firstChips"></div>
+        <p class="sheet-note">눌러도 입력창에 글자만 들어가. 지우고 네 걸로 바꿔도 돼.</p>
+      </div>
+      <div class="clue" id="clueBox" hidden>
+        <p class="clue-q" id="clueQ"></p>
+        <p class="clue-a" id="clueA"></p>
+        <button type="button" class="link" id="clueNext">다른 질문</button>
+      </div>
+      <button type="button" class="btn btn-ink btn-block" id="sheetClose">닫고 직접 쓸래</button>
+    </div>
+  </div>
 
   <!-- 02 선물 + 색 -->
   <section class="step" id="step2" data-step="2" hidden>

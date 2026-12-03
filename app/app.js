@@ -63,6 +63,12 @@ function show(step) {
 let renderWordChips = () => {};
 
 // 예시 데이터 읽기. 파일이 없거나 깨졌거나 비어 있으면 기본값 그대로 (가짜 예시를 만들지 않는다).
+// 카드(readCards)는 ready 인 것만 온다 — 의장 여정 카드(pending)는 그리지 않는다.
+let CARDS = [];
+let FIRST_Q = null;
+let renderCards = () => {};
+let renderFirst = () => {};
+
 async function loadExamples() {
   try {
     const m = await import("./examples.js");
@@ -70,7 +76,11 @@ async function loadExamples() {
     const clues = m.readClues();
     if (words) WORD_EXAMPLES = words;
     if (clues.length) CLUES = clues;
+    CARDS = m.readCards();
+    FIRST_Q = m.readFirstQuestion();
     renderWordChips();
+    renderCards();
+    renderFirst();
   } catch (_) { /* 기본값으로 계속 */ }
 }
 
@@ -78,11 +88,48 @@ function setupStep1() {
   const input = $("wordInput");
   input.value = state.word || "";
   const box = $("wordChips");
+  const clear = $("wordClear");
+  // 입력창에 들어가는 건 글자뿐이다. 카드·칩을 눌러도 저장·진행은 [다음]을 눌러야 한다.
+  const fill = (text) => { input.value = text.slice(0, input.maxLength); syncPick(); input.focus(); };
+  const syncPick = () => {
+    clear.hidden = !input.value;
+    document.querySelectorAll(".card").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.word === input.value.trim())));
+  };
   renderWordChips = () => {
     box.textContent = "";
-    WORD_EXAMPLES.forEach((w) => box.appendChild(chip(w, () => { input.value = w; input.focus(); })));
+    WORD_EXAMPLES.forEach((w) => box.appendChild(chip(w, () => fill(w))));
   };
   renderWordChips();
+  renderCards = () => {
+    const row = $("cardRow");
+    row.textContent = "";
+    row.hidden = $("cardsHead").hidden = !CARDS.length;
+    CARDS.forEach((c) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "card";
+      b.setAttribute("role", "listitem");
+      b.dataset.word = c.word;
+      b.setAttribute("aria-pressed", "false");
+      const tag = document.createElement("span");
+      tag.className = "card-tag" + (c.fictional ? "" : " is-chair");
+      tag.textContent = c.fictional ? "가상 예시" : "의장";
+      const w = document.createElement("span");
+      w.className = "card-word";
+      w.textContent = c.word;
+      const r = document.createElement("span");
+      r.className = "card-reason";
+      r.textContent = c.reason;
+      b.append(tag, w, r);
+      b.addEventListener("click", () => fill(c.word));
+      row.appendChild(b);
+    });
+    syncPick();
+  };
+  clear.addEventListener("click", () => { input.value = ""; syncPick(); input.focus(); });
+  input.addEventListener("input", syncPick);
+  syncPick();
+
   const go = () => {
     const w = input.value.trim();
     if (!w) { toast("단어 하나만 적어 줘"); input.focus(); return; }
@@ -95,10 +142,25 @@ function setupStep1() {
   $("wordNext").addEventListener("click", go);
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } });
 
+  // ----- 막힐 때 시트 -----
+  const sheet = $("sheet");
+  const openSheet = () => { sheet.hidden = false; document.body.style.overflow = "hidden"; $("sheetClose").focus(); };
+  const closeSheet = () => { sheet.hidden = true; document.body.style.overflow = ""; $("stuckBtn").focus(); };
+  renderFirst = () => {
+    $("sheetFirst").hidden = !FIRST_Q;
+    if (!FIRST_Q) return;
+    $("firstQ").textContent = FIRST_Q.text;
+    const fb = $("firstChips");
+    fb.textContent = "";
+    FIRST_Q.chips.forEach((t) => fb.appendChild(chip(t, () => { closeSheet(); fill(t); })));
+  };
+  renderFirst();
   let clueIdx = Math.floor(Math.random() * CLUES.length);
   const showClue = () => {
-    if (!CLUES.length) return;
-    const { q, a, fictional } = CLUES[clueIdx % CLUES.length];
+    // 위에 이미 첫 질문이 있으니 같은 질문은 건너뛴다.
+    const list = CLUES.filter((c) => !FIRST_Q || c.q !== FIRST_Q.text);
+    if (!list.length) return;
+    const { q, a, fictional } = list[clueIdx % list.length];
     $("clueQ").textContent = q;
     // 의장이 직접 준 답은 의장 답으로, 가상 답은 "가상 예시"라고 밝힌다.
     $("clueA").textContent = fictional
@@ -106,8 +168,11 @@ function setupStep1() {
       : `의장은 "${a}"라고 답했어. 너는? 떠오른 답이 곧 네 단어야.`;
     $("clueBox").hidden = false;
   };
-  $("stuckBtn").addEventListener("click", showClue);
+  $("stuckBtn").addEventListener("click", () => { showClue(); openSheet(); });
   $("clueNext").addEventListener("click", () => { clueIdx++; showClue(); });
+  $("sheetClose").addEventListener("click", () => { closeSheet(); input.focus(); });
+  $("sheetBack").addEventListener("click", closeSheet);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !sheet.hidden) closeSheet(); });
 }
 
 // ---------- 02 선물 + 색 ----------
