@@ -1,6 +1,6 @@
 /**
  * ============================================================
- *  OWN STREET — 접수 서버 v2 (Google Apps Script)
+ *  OWN STREET — 접수 서버 v3 (Google Apps Script)
  * ============================================================
  *  이 파일의 내용 "전체"를 복사해서
  *  Apps Script 편집기의 기존 코드를 모두 지운 뒤 붙여넣으세요.
@@ -19,6 +19,10 @@
  *  호환
  *   - 요청에 v 가 없으면 옛 형식(v0 폼: 이름·전화번호·URL)으로 받습니다.
  *   - 요청에 v: 2 가 있으면 새 형식(사이즈·주소 필수)으로 받습니다.
+ *   - 요청에 v: 3 과 mode: 'class' 가 있으면 클래스 접수(R-046)로 받습니다:
+ *     로그인 없이 이름·사이즈만 필수, 이미지 링크·연락처·주소는 비어도 됩니다.
+ *     이메일 칸에는 '클래스(로그인 없음)' 이 들어갑니다.
+ *     클래스 접수를 닫으려면 스크립트 속성 CLASS_OPEN 을 off 로 두세요 (다시 열려면 속성을 지우거나 on).
  *   - 요청 / 응답 형식은 backend/API.md 에 있습니다.
  * ============================================================
  */
@@ -39,7 +43,10 @@ const SPREADSHEET_ID_PROPERTY = 'SPREADSHEET_ID';
 
 // ---- 아래부터는 수정하지 않아도 됩니다 -----------------------
 
-const SERVER_VERSION = 2;
+const SERVER_VERSION = 3;
+
+const CLASS_EMAIL = '클래스(로그인 없음)'; // R-046: 로그인 없는 클래스 접수 줄 표시
+const CLASS_OPEN_PROPERTY = 'CLASS_OPEN';
 
 const SHEET_NAME = 'REQUESTS';
 
@@ -142,11 +149,13 @@ function processRequest_(body, t) {
   if (version === 0) return { ok: false, code: 'BAD_REQUEST' };
   if (version > SERVER_VERSION) return { ok: false, code: 'VERSION_MISMATCH' };
   const isV2 = version >= 2;
+  const isClass = version >= 3 && body.mode === 'class'; // R-046 클래스 접수: 로그인 없음
 
   if (!isConfigured_()) return { ok: false, code: 'NOT_CONFIGURED' };
+  if (isClass && !classOpen_()) return { ok: false, code: 'NOT_READY' };
 
-  // 1) 로그인 확인 (Google 서버에 직접 확인)
-  const user = verifyUser_(body.idToken);
+  // 1) 로그인 확인 (Google 서버에 직접 확인). 클래스 접수는 로그인 없이 받는다.
+  const user = isClass ? { status: 'ok', email: CLASS_EMAIL } : verifyUser_(body.idToken);
   mark_(t, '로그인확인');
   if (user.status === 'invalid') return { ok: false, code: 'AUTH_INVALID' };
   if (user.status === 'config') return { ok: false, code: 'NOT_CONFIGURED' };
@@ -154,8 +163,8 @@ function processRequest_(body, t) {
 
   // 2) 입력값 확인
   const name = cleanName_(body.name);
-  const phone = normalizePhone_(body.phone);
-  const url = cleanUrl_(body.url);
+  const phone = isClass && !isPresent_(body.phone) ? '' : normalizePhone_(body.phone);
+  const url = isClass && !isPresent_(body.url) ? '' : cleanUrl_(body.url);
   const size = cleanSize_(body.size);
   const address = cleanText_(body.address, ADDRESS_MAX);
   const memo = cleanText_(body.memo, MEMO_MAX);
@@ -165,11 +174,11 @@ function processRequest_(body, t) {
 
   const badFields = [];
   if (!name) badFields.push('name');
-  if (!phone) badFields.push('phone');
-  if (!url) badFields.push('url');
+  if (!phone && !(isClass && !isPresent_(body.phone))) badFields.push('phone');
+  if (!url && !(isClass && !isPresent_(body.url))) badFields.push('url');
   // 사이즈·주소: v2 는 필수, 옛 형식은 "있을 때만" 검증
   if (isV2 ? !size : (isPresent_(body.size) && !size)) badFields.push('size');
-  if (address === null || (address === '' ? isV2 : address.length < ADDRESS_MIN)) badFields.push('address');
+  if (address === null || (address === '' ? (isV2 && !isClass) : address.length < ADDRESS_MIN)) badFields.push('address');
   if (memo === null) badFields.push('memo');
   if (story === null) badFields.push('story');
   // v2 는 중복 접수를 찾을 수 있어야 하므로 clientRef 필수
@@ -239,6 +248,12 @@ function processRequest_(body, t) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/** 클래스 접수가 열려 있는지 (스크립트 속성 CLASS_OPEN 이 off 면 닫힘) */
+function classOpen_() {
+  const v = PropertiesService.getScriptProperties().getProperty(CLASS_OPEN_PROPERTY);
+  return String(v || 'on').trim().toLowerCase() !== 'off';
 }
 
 /**

@@ -18,13 +18,18 @@ const FIREBASE_LIB_URL = './vendor/firebase-12.19.0.js';
 const REQUEST_TIMEOUT_MS = 60000;
 const SLOW_NOTICE_MS = 10000;   // 이 시간 안에 답이 없으면 "오래 걸리고 있어요"를 보여 준다
 const RECHECK_DELAY_MS = 2000;  // 답이 없을 때 같은 요청으로 다시 확인하기 전에 잠깐 쉰다
-const REQUIRED_SERVER_VERSION = 2; // 사이즈·주소·요청사항을 저장하는 접수 서버
+const REQUIRED_SERVER_VERSION = 3; // v3: 클래스 접수(로그인 없이 이름·사이즈·이미지 링크) 를 받는 접수 서버 (R-046)
+// R-046 (2026-12-04 의장): 클래스 버전 — 로그인 없이 이름만, 정가에 줄 긋고 0원, 첫 말풍선에 클래스 포스터
+const CLASS_MODE = true;
+const CLASS_UID = 'class';
+const PRINT_LABEL = '희망하신 프린팅 위치';
+const SALE_PRICE = 0;
 const RECEIPT_PATTERN = /^OS-\d{4,}$/;
 const URL_PATTERN = /^https?:\/\/[^\s\/?#]+\.[^\s\/?#]+([\/?#]\S*)?$/i;
 const DRAFT_KEY = 'ownstreet.order.v1';
 // 질문 순서 (ROADMAP Stage 1): 이미지 링크 → 한 줄 이야기(건너뛰기 가능) → 사이즈 → 이름 → 전화번호 → 주소 → 배송 요청 → 확인 → 접수
 // 로그인은 이름 질문 앞(접수에 꼭 필요해지는 시점)에 따로 둔다 (10-11 회의 결정).
-const STEPS = ['url', 'story', 'size', 'name', 'phone', 'address', 'memo'];
+const STEPS = ['url', 'story', 'size', 'name']; // R-046: 연락처·주소·배송 요청 없이 이름까지
 // 진행 "숫자"(3/8) 표시는 넣지 않았다 — 건너뛰기·되돌리기·수정이 있으면 숫자가 틀릴 위험이 있다고
 // 판단했다(10-11 회의 결정: 윤 개발자 판단에 맡김). 대신 상단 바 밑에 얇은 막대로 "얼마나 왔는지"만
 // 암시한다(setProgress/hideProgress, 10-16 디자이너 추가). 막대는 정확한 단계 수를 주장하지 않으므로
@@ -79,6 +84,7 @@ function init() {
    ============================================================ */
 
 async function setupAuth() {
+  if (CLASS_MODE) { state.authMode = 'ok'; return; } // R-046: 로그인 없음 → Firebase 를 불러오지 않고, 카톡 안 브라우저에서도 연다
   if (isInAppBrowser()) {
     state.authMode = 'inapp';
     return;
@@ -244,9 +250,9 @@ function openExternalBrowser() {
 const QUESTIONS = {
   url: {
     label: '이미지 링크',
-    ask: 'OWN STREET입니다.\n만들어 둔 이미지가 있는 채팅 링크를 보내주세요.\n공개 링크만 받을 수 있어요.',
+    ask: '최종 수정할 이미지가 있으시면 보내주세요.\n(없으시면 공란으로 [보내기] 버튼만 눌러주세요)',
     input: { type: 'text', inputmode: 'url', placeholder: 'https://...', maxlength: 2000, autocomplete: 'off', autocapitalize: 'off' },
-    optional: true, // 링크 없이 진행하면 이미지는 접수 후 카카오톡 채널로 받는다 (R-044)
+    optional: true, // 비워서 [보내기] 를 눌러도 된다 (R-046)
     parse(raw) {
       if (String(raw).trim() === '') return { value: '' };
       const v = normalizeUrl(raw);
@@ -272,8 +278,8 @@ const QUESTIONS = {
     }
   },
   name: {
-    label: '신청자명(입금자명)',
-    ask: '신청자명(입금자명)을 알려주세요.\n받는 분이 다르면 마지막 배송 요청에 적어주세요.',
+    label: '이름',
+    ask: '이름을 알려주세요.',
     input: { type: 'text', placeholder: '홍길동', maxlength: 40, autocomplete: 'name' },
     parse(raw) {
       const v = cleanName(raw);
@@ -312,9 +318,15 @@ const QUESTIONS = {
 };
 
 function priceLine() {
-  const parts = [PAY.productName || 'STANDARD', '뒷면 프린트'];
-  if (PAY.price) parts.push(formatWon(PAY.price));
-  return parts.join(' · ');
+  return [PAY.productName || 'STANDARD', PRINT_LABEL].join(' · ');
+}
+
+/** 정가(줄 긋기) + 0원 (R-046) */
+function priceNode(cls) {
+  const wrap = el('span', cls || 'price-sale');
+  if (PAY.price) wrap.append(el('s', 'price-was', formatWon(PAY.price)), ' ');
+  wrap.append(el('b', 'price-now', formatWon(SALE_PRICE)));
+  return wrap;
 }
 
 function initChat() {
@@ -339,11 +351,21 @@ function initChat() {
   greet();
   const draft = loadDraft();
   if (draft) resume(draft);
-  else setChoices([{ label: '주문 시작', primary: true, id: 'chatStart', onPick: () => beginOrder() }]);
+  else setChoices([{ label: '작성 시작', primary: true, id: 'chatStart', onPick: () => beginOrder() }]);
 }
 
 function greet() {
-  botNow(priceLine() + '\n배송비 포함');
+  // R-046: 첫 말풍선에 클래스 포스터 + 정가 줄 긋고 0원
+  const box = el('div', 'bubble greet-bubble');
+  const img = document.createElement('img');
+  img.className = 'greet-poster';
+  img.src = './assets/class-poster.jpg';
+  img.alt = 'AI로 이미지 생성하여 티셔츠 만들기 클래스 안내';
+  img.width = 720; img.height = 900;
+  const line = el('p', 'greet-line', '');
+  line.append(priceNode(), ' · 배송비 포함');
+  box.append(img, el('p', 'greet-line', priceLine()), line);
+  appendMsg('bot', box);
 }
 
 async function beginOrder() {
@@ -351,7 +373,7 @@ async function beginOrder() {
   chat.started = true;
   chat.active = true;
   $('chatReset').hidden = false;
-  meSay('주문 시작');
+  meSay('작성 시작');
   await askStep(STEPS[0]);
 }
 
@@ -364,7 +386,7 @@ function resume(draft) {
   chat.active = true;
   chat.data = draft.data;
   $('chatReset').hidden = false;
-  meSay('주문 시작');
+  meSay('작성 시작');
   let next = null;
   for (const step of STEPS) {
     if (!(step in chat.data)) { next = step; break; }
@@ -374,7 +396,7 @@ function resume(draft) {
   botNow('이어서 진행합니다.');
   if (next) {
     // 이름 질문부터는 로그인이 필요하다 (이어하기에서도 같은 문 앞을 지킨다)
-    const needsLogin = STEPS.indexOf(next) >= STEPS.indexOf('name') && !state.user;
+    const needsLogin = STEPS.indexOf(next) >= STEPS.indexOf('name') && !hasUser();
     if (needsLogin) askLogin(); else askStep(next, true);
   } else {
     showConfirm(true);
@@ -462,7 +484,7 @@ function navRow(step, getTyped) {
   return row;
 }
 
-const REQUIRED_STEPS = ['size', 'name', 'phone', 'address'];
+const REQUIRED_STEPS = ['size', 'name']; // R-046
 function missingRequired() {
   return REQUIRED_STEPS.filter((st) => !chat.data[st]);
 }
@@ -474,7 +496,7 @@ async function advanceFrom(step) {
   if (next) {
     // 이름 질문 앞에서 로그인 확인 (개인정보 단계에 들어가기 전)
     // LAB 미리보기에서는 이미 로그인된 사람이어도 이름(개인정보) 질문 전에 멈춘다
-    if (next === 'name' && (CFG.labPreview || !state.user)) { await askLogin(); return; }
+    if (next === 'name' && (CFG.labPreview || !hasUser())) { await askLogin(); return; }
     await askStep(next);
   } else {
     await showConfirm();
@@ -532,7 +554,7 @@ function showLoginChoice(onDone) {
 
 function displayValue(step, value) {
   if ((step === 'memo' || step === 'story') && !value) return '건너뛰기';
-  if (step === 'url' && !value) return '건너뛰기 (이미지는 카카오톡으로)';
+  if (step === 'url' && !value) return '없음';
   if (!value) return '미입력';
   return value;
 }
@@ -563,9 +585,9 @@ async function showConfirm(instant) {
   card.append(dl);
 
   const total = el('div', 'order-total');
-  total.append(el('span', 'order-total-name', priceLine().replace(/ · [^·]*원$/, '')));
-  total.append(el('span', 'font-display order-total-price', PAY.price ? formatWon(PAY.price) : ''));
-  card.append(total, el('p', 'order-note', '배송비 포함 · 접수 후 카카오페이로 결제'));
+  total.append(el('span', 'order-total-name', priceLine()));
+  total.append(priceNode('font-display order-total-price price-sale'));
+  card.append(total, el('p', 'order-note', '배송비 포함'));
 
   const consentWrap = el('div', 'consent');
   const label = el('label', 'check');
@@ -574,7 +596,7 @@ async function showConfirm(instant) {
   cb.id = 'consent';
   label.append(cb, el('span', 'box'), el('span', '', '개인정보 수집 및 이용에 동의합니다.'));
   label.querySelector('.box').setAttribute('aria-hidden', 'true');
-  const info = el('p', 'consent-info', '수집: 신청자명(입금자명), 전화번호, 배송 주소, 이미지 URL, Google 이메일 · 목적: 제작 요청 확인, 연락, 배송 ');
+  const info = el('p', 'consent-info', '수집: 이름, 이미지 URL · 목적: 제작 요청 확인 ');
   const more = el('button', 'link', '자세히 보기');
   more.type = 'button';
   more.addEventListener('click', () => $('privacyDialog').showModal());
@@ -631,6 +653,10 @@ async function editStep(step) {
 
 /* ---------- 주문 접수 ---------- */
 
+/** R-046: 클래스 버전은 로그인 없이 접수한다 */
+function hasUser() { return CLASS_MODE || !!state.user; }
+function currentUid() { return CLASS_MODE ? CLASS_UID : (state.user && state.user.uid); }
+
 async function placeOrder() {
   if (chat.busy) return;
   chat.active = true;
@@ -638,7 +664,7 @@ async function placeOrder() {
   retireCards();
   meSay('주문하기');
 
-  if (!state.user) {
+  if (!hasUser()) {
     await botSay('주문 확인을 위해 Google 로그인이 필요합니다.');
     showLoginChoice(() => submitOrder());
     return;
@@ -648,7 +674,7 @@ async function placeOrder() {
 
 async function submitOrder() {
   if (chat.busy) return;
-  const sig = JSON.stringify([state.user.uid, chat.data.url, chat.data.story, chat.data.size,
+  const sig = JSON.stringify([currentUid(), chat.data.url, chat.data.story, chat.data.size,
     chat.data.name, chat.data.phone, chat.data.address, chat.data.memo]);
   // 접수 여부를 모르는 이전 요청이 있고 내용이 바뀌었다면, 새로 보내기 전에 이전 요청부터 확인한다
   // (이전 요청이 이미 저장됐을 수 있는데 새 clientRef 로 또 보내면 두 번 접수된다)
@@ -656,14 +682,14 @@ async function submitOrder() {
     if (!(await settleOldPending())) return;
   }
   if (!state.pending || state.pending.sig !== sig) {
-    state.pending = { sig, uid: state.user.uid, data: { ...chat.data }, clientRef: newClientRef(), tries: 0, unconfirmed: false };
+    state.pending = { sig, uid: currentUid(), data: { ...chat.data }, clientRef: newClientRef(), tries: 0, unconfirmed: false };
   }
   await runSubmit(state.pending);
 }
 
 /** 접수 여부를 모르는 채로 끊겼던 요청을, 보냈던 그대로(같은 clientRef) 다시 확인한다 */
 async function recheckPending() {
-  if (chat.busy || !state.pending || !state.user || state.pending.uid !== state.user.uid) return;
+  if (chat.busy || !state.pending || !hasUser() || state.pending.uid !== currentUid()) return;
   await runSubmit(state.pending, true);
 }
 
@@ -671,7 +697,7 @@ async function recheckPending() {
 async function settleOldPending() {
   const old = state.pending;
   // 확인할 수 없거나(다른 계정) 접수 여부를 모르는 상태가 아니면 이전 요청은 버린다
-  if (!old.unconfirmed || old.uid !== state.user.uid) { state.pending = null; return true; }
+  if (!old.unconfirmed || old.uid !== currentUid()) { state.pending = null; return true; }
   chat.busy = true;
   const status = botNow('고치기 전에 보냈던 요청을 먼저 확인하고 있어요. 화면을 닫지 마세요.', 'status');
   const r = await attemptRequest(old, 'old-check-slow');
@@ -792,9 +818,9 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
 
 async function postRequest(pending, forceRefresh) {
   if (!CFG.requestEndpoint) return { ok: false, code: 'NO_ENDPOINT' };
-  let idToken;
+  let idToken = '';
   try {
-    idToken = await state.user.getIdToken(forceRefresh);
+    if (!CLASS_MODE) idToken = await state.user.getIdToken(forceRefresh);
   } catch (err) {
     console.error('[OWN STREET] 로그인 토큰 오류', err);
     return { ok: false, code: 'TOKEN_ERROR' };
@@ -810,12 +836,13 @@ async function postRequest(pending, forceRefresh) {
       body: JSON.stringify({
         action: 'request',
         v: REQUIRED_SERVER_VERSION,
-        idToken,
+        mode: CLASS_MODE ? 'class' : undefined,
+        idToken: CLASS_MODE ? undefined : idToken,
         name: pending.data.name,
-        phone: pending.data.phone,
-        url: pending.data.url || noImageMarkUrl(),
+        phone: pending.data.phone || '',
+        url: pending.data.url || '',
         size: pending.data.size,
-        address: pending.data.address,
+        address: pending.data.address || '',
         memo: pending.data.memo || '',
         story: pending.data.story || '',
         consent: true,
@@ -925,19 +952,15 @@ function showComplete(id, extraNote) {
   no.id = 'receiptNo';
   done.append(kicker, el('p', 'done-title', '접수됐습니다.'), el('p', 'modal-sub', '접수번호'), no,
     el('p', 'done-text', '확인 후 연락드리겠습니다.'));
-  if (!chat.data.url) {
-    done.append(el('p', 'done-text', '이미지는 카카오톡 채널로 접수번호 ' + id + ' 와 함께 보내주세요.'));
-  }
   if (chat.data.story) {
     done.append(el('p', 'done-story-label', '당신의 스트릿'));
     done.append(el('p', 'done-story', '"' + chat.data.story + '"'));
   }
   appendMsg('bot', done, 'wide');
 
-  appendMsg('bot', buildMockupCard(chat.data.size), 'wide');
-
   const link = String(PAY.kakaopayLink || '').trim();
-  if (PAY.price && /^https:\/\//.test(link)) {
+  if (!CLASS_MODE) appendMsg('bot', buildMockupCard(chat.data.size), 'wide'); // R-046: 뒷면 목업은 '희망 위치'와 어긋나 뺌
+  if (!CLASS_MODE && PAY.price && /^https:\/\//.test(link)) { // R-046: 0원이라 결제 안내 없음
     const pay = el('div', 'card pay-card');
     pay.id = 'payBox';
     const head = el('div', 'pay-head');
@@ -978,8 +1001,8 @@ function showComplete(id, extraNote) {
       if (!ok) botNow('복사하지 못했습니다.\n접수번호를 길게 눌러 복사해주세요.', 'warn');
     }
   }];
-  if (contactUrl()) choices.push({ label: chat.data.url ? '카톡 문의' : '카톡으로 이미지 보내기', href: contactUrl(), primary: !chat.data.url });
-  choices.push({ label: '새 주문', id: 'newOrderBtn', onPick: () => resetChat(true) });
+  if (contactUrl()) choices.push({ label: '카톡 문의', href: contactUrl() });
+  choices.push({ label: '새로 작성', id: 'newOrderBtn', onPick: () => resetChat(true) });
   setChoices(choices);
   $('chatReset').hidden = true;
 }
@@ -998,7 +1021,7 @@ function resetChat(autoStart) {
   hideProgress();
   greet();
   if (autoStart) { chat.active = true; beginOrder(); }
-  else setChoices([{ label: '주문 시작', primary: true, id: 'chatStart', onPick: () => beginOrder() }]);
+  else setChoices([{ label: '작성 시작', primary: true, id: 'chatStart', onPick: () => beginOrder() }]);
 }
 
 /* ---------- 말풍선 ---------- */
@@ -1176,13 +1199,6 @@ function clearSessionData() {
 /* ============================================================
    공통 도구
    ============================================================ */
-
-/** 이미지 링크를 건너뛴 주문의 링크 칸 값. 가짜 이미지 주소가 아니라 "카톡으로 받기"라는 표시다.
- *  (LIVE 접수 서버는 링크 칸을 필수로 확인하므로, 서버 배포 없이 이렇게 표시한다) */
-function noImageMarkUrl() {
-  const base = contactUrl() || location.origin + '/';
-  return base.split('#')[0] + '#링크없음-카톡으로받기';
-}
 
 function contactUrl() {
   const u = String(CFG.contactUrl || '').trim();

@@ -441,3 +441,11 @@ details[open] .acc-sign { transform: rotate(45deg); }
 .btn-label-ko { font-family: var(--font-sans); font-size: 16px; font-weight: 700; letter-spacing: 0; text-transform: none; }
 .btn-request-ko { font-family: var(--font-sans); font-weight: 800; letter-spacing: 0.02em; }
 .choice.is-google { background: #fff; box-shadow: 4px 4px 0 0 var(--foreground); padding: 12px 22px; }
+
+/* R-046 클래스 버전: 첫 말풍선 포스터 + 정가 줄 긋기 */
+.greet-bubble { padding: 10px; }
+.greet-poster { display: block; width: 100%; height: auto; border: 2px solid var(--foreground); margin-bottom: 10px; }
+.greet-line { margin: 0 4px; }
+.price-was { color: var(--muted-foreground); font-weight: 400; margin-right: 2px; }
+.price-now { color: var(--accent); }
+.order-total-price .price-was { font-size: 0.6em; }
