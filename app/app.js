@@ -27,7 +27,26 @@ const state = { word: "", person: null, personText: "", color: null, name: "", s
 
 // ---------- 저장 (이 기기만) ----------
 function save() {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (_) { /* 저장 못 해도 진행 */ }
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+  catch (_) { showSaveAlert(); } // 저장 못 해도 진행은 막지 않는다. 알림은 닫을 때까지 남는다.
+}
+// 저장 실패 줄 알림 — 지금 보는 단계 제목 바로 아래, 오렌지 왼쪽 선 (12-04 진 디자이너 결정)
+let saveAlertOpen = false;
+function currentStepEl() {
+  const open = [1, 2, 3, 4, 5].map((i) => $("step" + i)).filter((el) => el && !el.hidden);
+  return open[open.length - 1];
+}
+function placeSaveAlert() {
+  const box = $("saveAlert");
+  const label = currentStepEl()?.querySelector(".step-label");
+  if (box && label) label.after(box);
+}
+function showSaveAlert() {
+  const box = $("saveAlert");
+  if (!box) return;
+  saveAlertOpen = true;
+  box.hidden = false;
+  placeSaveAlert();
 }
 function load() {
   try {
@@ -56,6 +75,7 @@ function toast(msg) {
 function show(step) {
   for (let i = 2; i <= 5; i++) $("step" + i).hidden = i > step;
   const el = $("step" + step);
+  if (saveAlertOpen) placeSaveAlert();
   if (step > 1) requestAnimationFrame(() => el.scrollIntoView({ behavior: "smooth", block: "start" }));
 }
 
@@ -305,6 +325,7 @@ async function renderStep5() {
 // ---------- 시작 ----------
 function init() {
   load();
+  $("saveAlertClose").addEventListener("click", () => { saveAlertOpen = false; $("saveAlert").hidden = true; });
   setupStep1();
   $("personInput").addEventListener("input", (e) => { state.personText = e.target.value; save(); checkGift(); });
   $("giftNext").addEventListener("click", () => { renderStep3(); show(3); });

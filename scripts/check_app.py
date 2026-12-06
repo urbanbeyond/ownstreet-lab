@@ -34,6 +34,13 @@ def check() -> list[str]:
                 problems.append(f"{js.relative_to(ROOT)}: {first}")
     else:
         print("node 없음 — 자바스크립트 문법 검사 건너뜀")
+    # examples.js 가 docs/naegabrand/examples.json 과 일치하는지 (build_examples.py --check)
+    build = ROOT / "scripts" / "build_examples.py"
+    if build.exists():
+        r = subprocess.run([sys.executable, str(build), "--check"], capture_output=True, text=True)
+        if r.returncode != 0:
+            msg = (r.stdout + r.stderr).strip().splitlines()
+            problems.append("app/examples.js 가 examples.json 과 다름: " + (msg[-1] if msg else "build_examples --check 실패"))
     return problems
 
 

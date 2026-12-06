@@ -152,3 +152,6 @@ body {
   .hero-title { font-size: 46px; }
   .field { flex-direction: column; }
 }
+
+.save-alert { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 0 4px; padding: 10px 12px; background: #fff; border-left: 4px solid var(--signal); font-size: 14px; font-weight: 700; }
+.save-alert .link { margin-top: 0; flex: none; }

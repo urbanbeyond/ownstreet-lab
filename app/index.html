@@ -31,6 +31,12 @@
     <a class="btn btn-line hero-ai" href="connect/">내 ChatGPT·Claude랑 대화하며 만들기 →</a>
   </section>
 
+  <!-- 저장 실패 줄 알림 (평소엔 숨김, 켜지면 현재 단계 제목 아래로 옮겨 간다) -->
+  <div class="save-alert" id="saveAlert" role="alert" hidden>
+    <span>이 기기에 저장이 안 돼. 이 창을 닫으면 적은 게 사라질 수 있어.</span>
+    <button type="button" class="link" id="saveAlertClose">닫기</button>
+  </div>
+
   <!-- 01 단어 -->
   <section class="step" id="step1" data-step="1">
     <div class="step-label"><span class="font-display step-num">01</span><h2 class="step-title">지금 떠오른 단어 1개</h2></div>
