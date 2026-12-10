@@ -5,38 +5,55 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>OWN STREET — YOUR IMAGE. YOUR STREET.</title>
   <meta name="description" content="한국 커스텀 티셔츠 서비스. 생성한 이미지의 URL을 보내주세요. 나머지는 우리가 준비합니다.">
-  <meta name="theme-color" content="#F6F3ED">
+  <meta name="theme-color" content="#FFFFFF">
   <meta property="og:title" content="OWN STREET — YOUR IMAGE. YOUR STREET.">
   <meta property="og:description" content="한국 커스텀 티셔츠 서비스. 생성한 이미지의 URL을 보내주세요. 나머지는 우리가 준비합니다.">
   <meta property="og:type" content="website">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2313161B'/%3E%3Crect x='20' y='20' width='24' height='24' fill='%23F85003'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@600;800;900&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800;900&family=IBM+Plex+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <div class="page">
 
-  <!-- 상단 바: 로고 + 로그인 상태 + 진행 표시(얇은 막대, 숫자 없음) -->
-  <header class="topbar-wrap" id="top">
-    <div class="topbar">
-      <span class="font-display topbar-brand">OWN STREET</span>
-      <span class="font-display topbar-tag" id="topTag">KR / CUSTOM TEE</span>
-      <div class="user-chip" id="userChip" hidden>
-        <span class="chip-avatar"><img id="avatarImg" alt="" referrerpolicy="no-referrer" hidden><span id="avatarInitial" class="font-display"></span></span>
-        <span class="chip-name" id="userName"></span>
-        <button type="button" class="font-display chip-logout" id="logoutBtn">LOGOUT</button>
-      </div>
+  <!-- R-047 매거진 스타일 머리: 작은 고정폭 글씨 줄 → 큰 제호 → 메뉴 줄 -->
+  <header class="mast" id="top">
+    <div class="mast-util">
+      <span class="mono">CUSTOM TEE · KR</span>
+      <span class="mast-right">
+        <span class="mono" id="mastDate"></span>
+        <span class="user-chip" id="userChip" hidden>
+          <span class="chip-avatar"><img id="avatarImg" alt="" referrerpolicy="no-referrer" hidden><span id="avatarInitial"></span></span>
+          <span class="chip-name" id="userName"></span>
+          <button type="button" class="chip-logout" id="logoutBtn">LOGOUT</button>
+        </span>
+      </span>
     </div>
-    <!-- 숫자(3/8) 대신 막대 채움으로 "얼마나 왔는지"만 암시. 접수 전까지만 보인다 -->
-    <div class="topbar-progress" id="topProgress" role="progressbar" aria-label="주문 진행" aria-valuemin="0" aria-valuemax="100" style="--progress: 0" hidden></div>
+    <a class="mast-title" href="#top">OWN STREET</a>
+    <nav class="mast-nav" aria-label="메뉴">
+      <a href="#request" class="is-active">작성</a>
+      <a href="#info" data-acc="0">Size</a>
+      <a href="#info" data-acc="1">Quality</a>
+      <a href="#info" data-acc="2">Care</a>
+      <a href="#info" data-acc="3">Guide</a>
+      <a href="#info" data-acc="4">Notice</a>
+    </nav>
   </header>
+  <!-- 숫자(3/8) 대신 막대 채움으로 "얼마나 왔는지"만 암시. 접수 전까지만 보인다 (스크롤해도 맨 위에 붙어 있음) -->
+  <div class="topbar-progress" id="topProgress" role="progressbar" aria-label="주문 진행" aria-valuemin="0" aria-valuemax="100" style="--progress: 0" hidden></div>
+
+  <section class="page-head" aria-labelledby="pageTitle">
+    <h1 class="page-title" id="pageTitle">Custom Tee</h1>
+    <p class="page-sub">내 이미지로 만드는 티셔츠 한 장</p>
+    <span class="mono page-tag" id="topTag">KR / CUSTOM TEE</span>
+  </section>
 
   <!-- 대화형 주문 -->
   <section class="section chat-section" id="request" aria-labelledby="requestTitle">
-    <h1 class="sr-only" id="requestTitle">OWN STREET 주문 대화</h1>
+    <h2 class="sr-only" id="requestTitle">OWN STREET 주문 대화</h2>
     <div class="chat" id="chat">
       <ol class="chat-log" id="chatLog" role="log" aria-live="polite" aria-label="주문 대화"></ol>
       <div class="chat-input" id="chatInput"></div>
@@ -45,10 +62,10 @@
   </section>
 
   <!-- PRODUCT / CUSTOM INFO -->
-  <section class="section info" aria-labelledby="infoTitle">
+  <section class="section info" id="info" aria-labelledby="infoTitle">
     <div class="section-label">
-      <span class="font-display section-num">01</span>
-      <h2 class="font-display section-title" id="infoTitle">PRODUCT / CUSTOM INFO</h2>
+      <h2 class="section-title" id="infoTitle">Info</h2>
+      <span class="mono section-sub">Product · Custom · Care</span>
     </div>
 
     <div class="accordion">
@@ -83,14 +100,14 @@
     </div>
   </section>
 
-  <!-- FOOTER -->
-  <footer class="footer">
-    <nav class="font-display footer-links" aria-label="안내">
-      <button type="button" data-open="privacyDialog">Privacy</button>
-      <button type="button" data-open="termsDialog">Terms</button>
-      <a id="contactLink" href="https://pf.kakao.com/_nxaEJG/chat" target="_blank" rel="noopener">Contact</a>
-    </nav>
-    <div class="font-display footer-copy">© 2026 OWN STREET</div>
+  <!-- FOOTER (R-047) -->
+  <footer class="footer mono">
+    <div class="footer-brand">OWN STREET<br>Your image. Your street.</div>
+    <a id="contactLink" href="https://pf.kakao.com/_nxaEJG/chat" target="_blank" rel="noopener">문의 · 카카오톡 채널 ↗</a>
+    <button type="button" data-open="privacyDialog">Privacy</button>
+    <button type="button" data-open="termsDialog">Terms</button>
+    <a href="#top">Top ↑</a>
+    <div class="footer-copy">© 2026 OWN STREET · urbanbeyond</div>
   </footer>
 </div>
 
@@ -125,5 +142,6 @@
 
 <script src="config.js"></script>
 <script type="module" src="app.js"></script>
+<script src="mag.js"></script>
 </body>
 </html>
