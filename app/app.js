@@ -491,8 +491,11 @@ function showColorGrid() {
     b.type = 'button';
     b.dataset.color = c[0];
     if (current === colorLabel(c)) b.classList.add('is-on');
+    // R-052: 의장이 준 색상표의 실제 티셔츠 사진 (assets/tee-colors.jpg, 6×6 한 장). 사진이 안 뜨면 근삿값 색으로 보인다
+    const i = TEE_COLORS.indexOf(c);
     const sw = el('span', 'color-sw');
-    sw.style.background = c[2];
+    sw.style.backgroundColor = c[2];
+    sw.style.backgroundPosition = ((i % 6) * 20) + '% ' + (Math.floor(i / 6) * 20) + '%';
     b.append(sw, el('span', 'color-code', c[0]), el('span', 'color-name', c[1]));
     b.setAttribute('aria-label', colorLabel(c));
     b.addEventListener('click', () => {
@@ -747,6 +750,7 @@ async function editStep(step) {
 /* ---------- 주문 접수 ---------- */
 
 /** R-046: 클래스 버전은 로그인 없이 접수한다 */
+function hasColorColumn() { return (state.serverVersion || 0) >= 4; }
 function hasUser() { return CLASS_MODE || !!state.user; }
 function currentUid() { return CLASS_MODE ? CLASS_UID : (state.user && state.user.uid); }
 
@@ -856,6 +860,7 @@ async function ensureServer() {
     try { info = JSON.parse(await res.text()); } catch { return { ok: false, code: 'BAD_RESPONSE' }; }
     if (info && info.ready === true && Number(info.version) >= REQUIRED_SERVER_VERSION) {
       state.serverOk = true;
+      state.serverVersion = Number(info.version); // v4 부터 '색상(소재)' 칸이 따로 있다 (R-052)
       return { ok: true };
     }
     console.warn('[OWN STREET] 접수 서버(Apps Script)를 새 버전으로 배포해야 합니다. 현재 버전:', info && info.version);
@@ -936,8 +941,8 @@ async function postRequest(pending, forceRefresh) {
         url: pending.data.url || '',
         size: pending.data.size,
         address: pending.data.address || '',
-        // R-051: 접수 서버에 색상 칸이 없어서, 서버 배포 없이 요청사항(memo) 칸에 색상을 적어 보낸다
-        memo: pending.data.memo || (pending.data.color ? '색상: ' + pending.data.color : ''),
+        // R-052: 서버 v4 는 '색상(소재)' 칸에 저장한다. 아직 v3 이면 색상을 잃지 않도록 배송 요청(memo) 칸에 적는다
+        memo: pending.data.memo || (!hasColorColumn() && pending.data.color ? '색상: ' + pending.data.color : ''),
         color: pending.data.color || '',
         story: pending.data.story || '',
         consent: true,

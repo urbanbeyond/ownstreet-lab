@@ -1,6 +1,6 @@
 /**
  * ============================================================
- *  OWN STREET — 접수 서버 v3 (Google Apps Script)
+ *  OWN STREET — 접수 서버 v4 (Google Apps Script)
  * ============================================================
  *  이 파일의 내용 "전체"를 복사해서
  *  Apps Script 편집기의 기존 코드를 모두 지운 뒤 붙여넣으세요.
@@ -23,6 +23,7 @@
  *     로그인 없이 이름·사이즈만 필수, 이미지 링크·연락처·주소는 비어도 됩니다.
  *     이메일 칸에는 '클래스(로그인 없음)' 이 들어갑니다.
  *     클래스 접수를 닫으려면 스크립트 속성 CLASS_OPEN 을 off 로 두세요 (다시 열려면 속성을 지우거나 on).
+ *   - v4 (R-052): 시트 맨 뒤 14번째 열 '색상(소재)' 에 티셔츠 색상(예: 0538 터코이즈 블루)을 저장합니다.
  *   - 요청 / 응답 형식은 backend/API.md 에 있습니다.
  * ============================================================
  */
@@ -43,7 +44,7 @@ const SPREADSHEET_ID_PROPERTY = 'SPREADSHEET_ID';
 
 // ---- 아래부터는 수정하지 않아도 됩니다 -----------------------
 
-const SERVER_VERSION = 3;
+const SERVER_VERSION = 4;
 
 const CLASS_EMAIL = '클래스(로그인 없음)'; // R-046: 로그인 없는 클래스 접수 줄 표시
 const CLASS_OPEN_PROPERTY = 'CLASS_OPEN';
@@ -54,12 +55,14 @@ const SHEET_NAME = 'REQUESTS';
 // 1~7 열은 v0 부터 있던 열이고, 8~13 열이 v2 에서 덧붙은 열입니다.
 const HEADERS = [
   '접수번호', '접수시간', '이메일', '이름', '전화번호', 'URL', '상태',
-  '사이즈', '주소', '배송 요청', '한 줄 이야기', 'clientRef', '동의 시각'
+  '사이즈', '주소', '배송 요청', '한 줄 이야기', 'clientRef', '동의 시각',
+  '색상(소재)' // v4 (R-052): 티셔츠 색상
 ];
 const COL = {
   ID: 1, CREATED: 2, EMAIL: 3, NAME: 4, PHONE: 5, URL: 6, STATUS: 7,
-  SIZE: 8, ADDRESS: 9, MEMO: 10, STORY: 11, CLIENT_REF: 12, CONSENT_AT: 13
+  SIZE: 8, ADDRESS: 9, MEMO: 10, STORY: 11, CLIENT_REF: 12, CONSENT_AT: 13, COLOR: 14
 };
+const COLOR_MAX = 40;
 const LEGACY_COLUMN_COUNT = 7;
 
 const SIZES = ['S', 'M', 'L', 'XL', '2XL', '3XL']; // app/config.js 의 sizeTable 과 같아야 함
@@ -169,6 +172,7 @@ function processRequest_(body, t) {
   const address = cleanText_(body.address, ADDRESS_MAX);
   const memo = cleanText_(body.memo, MEMO_MAX);
   const story = cleanText_(body.story, STORY_MAX);
+  const color = cleanText_(body.color, COLOR_MAX); // v4: 없으면 ''
   const clientRef = typeof body.clientRef === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(body.clientRef)
     ? body.clientRef : '';
 
@@ -181,6 +185,7 @@ function processRequest_(body, t) {
   if (address === null || (address === '' ? (isV2 && !isClass) : address.length < ADDRESS_MIN)) badFields.push('address');
   if (memo === null) badFields.push('memo');
   if (story === null) badFields.push('story');
+  if (color === null) badFields.push('color');
   // v2 는 중복 접수를 찾을 수 있어야 하므로 clientRef 필수
   if (isV2 && !clientRef) badFields.push('clientRef');
   if (badFields.length) return { ok: false, code: 'INVALID_INPUT', fields: badFields };
@@ -217,7 +222,8 @@ function processRequest_(body, t) {
 
     const values = [
       requestId, createdAt, user.email, safeCell_(name), phone, safeCell_(url), DEFAULT_STATUS,
-      size, safeCell_(address), safeCell_(memo), safeCell_(story), clientRef, consentAt
+      size, safeCell_(address), safeCell_(memo), safeCell_(story), clientRef, consentAt,
+      safeCell_(color)
     ];
 
     // 글자 그대로 보이도록 텍스트 형식 (번호·시간·전화번호·주소의 "1-2" 같은 값이 날짜로 바뀌지 않게)

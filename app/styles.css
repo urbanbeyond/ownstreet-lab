@@ -644,8 +644,12 @@ body { background: var(--background); color: var(--foreground); }
 }
 .color-opt:hover:not(:disabled) { border-color: var(--rule-soft); }
 .color-opt.is-on { border-color: var(--foreground); background: var(--background); }
+.color-opt.is-on .color-sw { border-color: var(--foreground); }
 .color-opt:disabled { cursor: default; }
-.color-sw { width: 100%; max-width: 56px; aspect-ratio: 1 / 0.82; border: 1px solid rgba(0,0,0,.18); }
+.color-sw {
+  width: 100%; max-width: 76px; aspect-ratio: 96 / 90; border: 1px solid var(--rule-soft);
+  background-image: url("assets/tee-colors.jpg"); background-size: 600% 600%; background-repeat: no-repeat;
+}
 .color-code { font-family: var(--font-mono); font-size: 11px; line-height: 14px; letter-spacing: 0.04em; }
 .color-name { font-size: 12px; line-height: 15px; text-align: center; word-break: keep-all; }
 .card.color-card.is-old { opacity: .55; }
