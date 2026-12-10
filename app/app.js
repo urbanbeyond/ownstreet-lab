@@ -29,7 +29,47 @@ const URL_PATTERN = /^https?:\/\/[^\s\/?#]+\.[^\s\/?#]+([\/?#]\S*)?$/i;
 const DRAFT_KEY = 'ownstreet.order.v1';
 // 질문 순서 (ROADMAP Stage 1): 이미지 링크 → 한 줄 이야기(건너뛰기 가능) → 사이즈 → 이름 → 전화번호 → 주소 → 배송 요청 → 확인 → 접수
 // 로그인은 이름 질문 앞(접수에 꼭 필요해지는 시점)에 따로 둔다 (10-11 회의 결정).
-const STEPS = ['url', 'story', 'size', 'name']; // R-046: 연락처·주소·배송 요청 없이 이름까지
+const STEPS = ['url', 'story', 'size', 'color', 'name']; // R-046: 연락처·주소·배송 요청 없이 이름까지, R-051: 색상 추가
+// R-051 (2026-12-11 의장): 티셔츠 색상표 36색 — [번호, 이름, 화면용 색(의장이 준 색상표 그림에서 뽑은 근삿값)]
+const TEE_COLORS = [
+  ['0001', '화이트', '#F3F3F3'],
+  ['0191', '바닐라 화이트', '#F7F1EC'],
+  ['0005', '애쉬', '#D8D8D8'],
+  ['0010', '라이트 그레이', '#AFA8A3'],
+  ['0006', '멜란지그레이', '#A4A4A4'],
+  ['0545', '샌드 베이지', '#DBCBB2'],
+  ['0537', '샌드 카키', '#B1956B'],
+  ['0052', '다크 브라운', '#4A2C22'],
+  ['0072', '버건디', '#6A1C20'],
+  ['0069', '레드', '#C01822'],
+  ['0511', '트로피컬 핑크', '#EA316B'],
+  ['0066', '핑크', '#F8AEC0'],
+  ['0495', '라이트 핑크', '#EFCED9'],
+  ['0064', '오렌지', '#F67C0E'],
+  ['0022', '골드', '#FCA200'],
+  ['0190', '커네리 옐로우', '#FFD300'],
+  ['0487', '라이트 옐로우', '#FAEC8D'],
+  ['0024', '민트그린', '#6BC4C3'],
+  ['0029', '그린', '#007246'],
+  ['0497', '아이비 그린', '#083F26'],
+  ['0739', '라이트 올리브', '#6D6B42'],
+  ['0035', '시티그린', '#4B4025'],
+  ['0488', '라이트 블루', '#AFD1E0'],
+  ['0538', '터코이즈 블루', '#009EC9'],
+  ['0247', '애쉬드 블루', '#84A4B8'],
+  ['0085', '로열블루', '#064998'],
+  ['0087', '인디고', '#2A3956'],
+  ['0086', '네이비', '#14232E'],
+  ['0494', '라이트 퍼플', '#BAA5CF'],
+  ['0062', '퍼플', '#462261'],
+  ['0007', '차콜', '#5F4A42'],
+  ['0165', '다크 차콜', '#2F2F2F'],
+  ['0002', '블랙', '#05090D'],
+  ['0935', '헤이지 그린', '#39848E'],
+  ['0934', '헤이지 네이비', '#3C4354'],
+  ['0933', '헤이지 블랙', '#404139']
+];
+const colorLabel = (c) => c[0] + ' ' + c[1];
 // 진행 "숫자"(3/8) 표시는 넣지 않았다 — 건너뛰기·되돌리기·수정이 있으면 숫자가 틀릴 위험이 있다고
 // 판단했다(10-11 회의 결정: 윤 개발자 판단에 맡김). 대신 상단 바 밑에 얇은 막대로 "얼마나 왔는지"만
 // 암시한다(setProgress/hideProgress, 10-16 디자이너 추가). 막대는 정확한 단계 수를 주장하지 않으므로
@@ -277,6 +317,15 @@ const QUESTIONS = {
       return SIZES.includes(raw) ? { value: raw } : { error: '버튼에서 사이즈를 골라주세요.' };
     }
   },
+  color: {
+    label: '색상',
+    ask: '티셔츠 색상을 골라주세요.\n화면 색은 실제와 조금 다를 수 있어요.',
+    parse(raw) {
+      const v = String(raw || '').trim();
+      const c = TEE_COLORS.find((x) => colorLabel(x) === v || x[0] === v);
+      return c ? { value: colorLabel(c) } : { error: '색상표에서 골라주세요.' };
+    }
+  },
   name: {
     label: '이름',
     ask: '이름을 알려주세요.',
@@ -415,9 +464,51 @@ async function askStep(step, instant) {
     choices.push({ label: '사이즈표 보기', ghost: true, keep: true, onPick: () => $('sizeDialog').showModal() });
     setChoices(choices);
     $('chatInput').append(navRow(step));
+  } else if (step === 'color') {
+    showColorGrid();
+    setComposerNone();
+    $('chatInput').append(navRow(step));
   } else {
     setTextInput(q, (raw) => answer(step, raw));
   }
+}
+
+function retireColorGrids() {
+  document.querySelectorAll('.color-card:not(.is-old)').forEach((c) => {
+    c.classList.add('is-old');
+    c.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+  });
+}
+
+/** R-051 색상표: 36색이라 아래 입력칸이 아니라 대화 안에 카드로 펼친다 */
+function showColorGrid() {
+  retireColorGrids();
+  const card = el('div', 'card color-card');
+  const grid = el('div', 'color-grid');
+  const current = chat.data.color;
+  TEE_COLORS.forEach((c) => {
+    const b = el('button', 'color-opt');
+    b.type = 'button';
+    b.dataset.color = c[0];
+    if (current === colorLabel(c)) b.classList.add('is-on');
+    const sw = el('span', 'color-sw');
+    sw.style.background = c[2];
+    b.append(sw, el('span', 'color-code', c[0]), el('span', 'color-name', c[1]));
+    b.setAttribute('aria-label', colorLabel(c));
+    b.addEventListener('click', () => {
+      if (chat.step !== 'color') return;
+      card.classList.add('is-old');
+      card.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+      b.classList.add('is-on');
+      answer('color', colorLabel(c));
+    });
+    grid.append(b);
+  });
+  card.append(grid);
+  const li = appendMsg('bot', card, 'wide');
+  // 질문 줄부터 보이게 (색상표가 길어서 맨 아래로 내려가면 질문이 가려진다)
+  const top = (li && li.previousElementSibling) || li;
+  if (top && top.scrollIntoView) setTimeout(() => top.scrollIntoView({ block: 'start', behavior: 'smooth' }), 30);
 }
 
 async function answer(step, raw) {
@@ -447,6 +538,7 @@ async function answer(step, raw) {
    꼭 필요한 항목(사이즈·신청자명·연락처·주소)은 주문하기 직전에 확인한다. */
 async function goNext(step, typed) {
   if (chat.busy || chat.step !== step) return;
+  retireColorGrids();
   if (typed && String(typed).trim()) { await answer(step, typed); return; } // 적어 둔 게 있으면 보내기와 같다
   chat.active = true;
   if (!(step in chat.data)) chat.data[step] = '';
@@ -459,6 +551,7 @@ async function goNext(step, typed) {
 
 async function goPrev(step) {
   if (chat.busy || chat.step !== step) return;
+  retireColorGrids();
   const idx = STEPS.indexOf(step);
   if (idx <= 0) return;
   chat.active = true;
@@ -484,7 +577,7 @@ function navRow(step, getTyped) {
   return row;
 }
 
-const REQUIRED_STEPS = ['size', 'name']; // R-046
+const REQUIRED_STEPS = ['size', 'color', 'name']; // R-046, R-051
 function missingRequired() {
   return REQUIRED_STEPS.filter((st) => !chat.data[st]);
 }
@@ -674,7 +767,7 @@ async function placeOrder() {
 
 async function submitOrder() {
   if (chat.busy) return;
-  const sig = JSON.stringify([currentUid(), chat.data.url, chat.data.story, chat.data.size,
+  const sig = JSON.stringify([currentUid(), chat.data.url, chat.data.story, chat.data.size, chat.data.color,
     chat.data.name, chat.data.phone, chat.data.address, chat.data.memo]);
   // 접수 여부를 모르는 이전 요청이 있고 내용이 바뀌었다면, 새로 보내기 전에 이전 요청부터 확인한다
   // (이전 요청이 이미 저장됐을 수 있는데 새 clientRef 로 또 보내면 두 번 접수된다)
@@ -843,7 +936,9 @@ async function postRequest(pending, forceRefresh) {
         url: pending.data.url || '',
         size: pending.data.size,
         address: pending.data.address || '',
-        memo: pending.data.memo || '',
+        // R-051: 접수 서버에 색상 칸이 없어서, 서버 배포 없이 요청사항(memo) 칸에 색상을 적어 보낸다
+        memo: pending.data.memo || (pending.data.color ? '색상: ' + pending.data.color : ''),
+        color: pending.data.color || '',
         story: pending.data.story || '',
         consent: true,
         clientRef: pending.clientRef
