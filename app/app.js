@@ -201,10 +201,10 @@ function renderUser() {
       $('avatarInitial').hidden = false;
     }
     $('userChip').hidden = false;
-    $('topTag').hidden = true;
+    if ($('topTag')) $('topTag').hidden = true;
   } else {
     $('userChip').hidden = true;
-    $('topTag').hidden = false;
+    if ($('topTag')) $('topTag').hidden = false;
   }
 }
 

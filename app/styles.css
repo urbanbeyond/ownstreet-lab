@@ -629,3 +629,6 @@ body { background: var(--background); color: var(--foreground); }
 .modal { border: 1px solid var(--rule); box-shadow: none; background: var(--background); }
 .modal-accent { box-shadow: none; }
 .modal-title { font-weight: 900; letter-spacing: -0.03em; }
+
+/* R-048 (2026-12-11 의장): 큰 페이지 제목 영역을 없애고, 첫 말풍선(포스터) 위 "OWN STREET" 표시도 뺀다 */
+.chat-log > .msg:first-child .msg-who { display: none; }
