@@ -541,6 +541,12 @@ async function answer(step, raw) {
    꼭 필요한 항목(사이즈·신청자명·연락처·주소)은 주문하기 직전에 확인한다. */
 async function goNext(step, typed) {
   if (chat.busy || chat.step !== step) return;
+  // 주문하기 직전 빠진 항목을 채우는 중이면, 꼭 필요한 칸은 비운 채 넘어가지 않는다
+  if (chat.fillMissing && REQUIRED_STEPS.includes(step) && !(typed && String(typed).trim()) && !chat.data[step]) {
+    await botSay(josa(QUESTIONS[step].label, '은', '는') + ' 꼭 필요해요. 알려주시면 바로 접수할게요.');
+    if (step !== 'size' && step !== 'color') focusComposer();
+    return;
+  }
   retireColorGrids();
   if (typed && String(typed).trim()) { await answer(step, typed); return; } // 적어 둔 게 있으면 보내기와 같다
   chat.active = true;
@@ -554,6 +560,7 @@ async function goNext(step, typed) {
 
 async function goPrev(step) {
   if (chat.busy || chat.step !== step) return;
+  chat.fillMissing = false; // 앞으로 돌아가면 보통 흐름으로
   retireColorGrids();
   const idx = STEPS.indexOf(step);
   if (idx <= 0) return;
@@ -586,6 +593,14 @@ function missingRequired() {
 }
 
 async function advanceFrom(step) {
+  if (chat.fillMissing) {
+    const left = missingRequired();
+    if (left.length) { await askStep(left[0]); return; }
+    chat.fillMissing = false;
+    chat.editing = false;
+    await placeOrder(true);
+    return;
+  }
   if (chat.editing) { chat.editing = false; await showConfirm(); return; }
   const idx = STEPS.indexOf(step);
   const next = STEPS[idx + 1];
@@ -707,18 +722,14 @@ async function showConfirm(instant) {
   order.type = 'button';
   order.id = 'orderBtn';
   order.addEventListener('click', () => {
-    const missing = missingRequired();
-    if (missing.length) {
-      consentErr.textContent = '아직 입력하지 않은 항목이 있어요: ' + missing.map((st) => QUESTIONS[st].label).join(', ') + '. 각 항목의 "수정"을 눌러 채워주세요.';
-      consentErr.hidden = false;
-      return;
-    }
     if (!cb.checked) {
       consentErr.textContent = '개인정보 수집 및 이용에 동의해주세요.';
       consentErr.hidden = false;
       return;
     }
     consentErr.hidden = true;
+    // R-054: 빠진 필수 항목이 있으면 [수정] 없이 그 자리에서 바로 묻고, 다 채우면 그대로 접수한다
+    if (missingRequired().length) { fillMissingThenOrder(); return; }
     placeOrder();
   });
   cb.addEventListener('change', () => { consentErr.hidden = true; });
@@ -742,6 +753,7 @@ async function editStep(step) {
   if (chat.busy) return;
   chat.active = true;
   chat.editing = true;
+  chat.fillMissing = false;
   retireCards();
   meSay(QUESTIONS[step].label + ' 수정');
   await askStep(step);
@@ -754,12 +766,31 @@ function hasColorColumn() { return (state.serverVersion || 0) >= 4; }
 function hasUser() { return CLASS_MODE || !!state.user; }
 function currentUid() { return CLASS_MODE ? CLASS_UID : (state.user && state.user.uid); }
 
-async function placeOrder() {
+/** 받침에 맞는 조사 (은/는, 이/가) */
+function josa(word, withFinal, without) {
+  const ch = String(word).charCodeAt(String(word).length - 1);
+  const has = ch >= 0xAC00 && ch <= 0xD7A3 && (ch - 0xAC00) % 28 !== 0;
+  return word + (has ? withFinal : without);
+}
+
+/** R-054: [주문하기] 를 눌렀는데 필수 항목(사이즈·색상·이름)이 비어 있으면, 빠진 것만 차례로 묻고 바로 접수 */
+async function fillMissingThenOrder() {
+  if (chat.busy) return;
+  chat.active = true;
+  retireCards();
+  meSay('주문하기');
+  const left = missingRequired();
+  chat.fillMissing = true;
+  await botSay('주문하려면 ' + josa(left.map((st) => QUESTIONS[st].label).join(', '), '이', '가') + ' 필요해요.\n바로 이어서 알려주시면 그대로 접수할게요.');
+  await askStep(left[0]);
+}
+
+async function placeOrder(silent) {
   if (chat.busy) return;
   chat.active = true;
   chat.step = 'order';
   retireCards();
-  meSay('주문하기');
+  if (!silent) meSay('주문하기');
 
   if (!hasUser()) {
     await botSay('주문 확인을 위해 Google 로그인이 필요합니다.');
@@ -1112,6 +1143,7 @@ function resetChat(autoStart) {
   chat.started = false;
   chat.step = null;
   chat.editing = false;
+  chat.fillMissing = false;
   chat.busy = false;
   chat.data = {};
   state.pending = null;
