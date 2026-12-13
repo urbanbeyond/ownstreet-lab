@@ -249,8 +249,13 @@ function namePrompt() {
     `- ${personKo()}에게 선물할 로고야.`,
   ].join("\n");
 }
+// 처음 3개만 보이고 나머지는 [더 보기] 뒤에 (12-13). 이미 고른 이름이 뒤쪽에 있으면 처음부터 펼친다.
+let nameExpanded = false;
+let nameWordSeen = "";
+const NAME_FIRST = 3;
 function renderStep3() {
   const w = state.word.trim();
+  if (w !== nameWordSeen) { nameWordSeen = w; nameExpanded = false; }
   $("nameWord").textContent = `"${w}"`;
   const box = $("nameList");
   box.textContent = "";
@@ -258,7 +263,13 @@ function renderStep3() {
   $("nameMissing").hidden = list.length > 0;
   $("nameHelp").hidden = list.length === 0;
   $("namePrompt").value = namePrompt();
-  list.forEach(([n, why]) => {
+  const hiddenPicked = list.slice(NAME_FIRST).some(([n]) => n === state.name);
+  const shown = nameExpanded || hiddenPicked || list.length <= NAME_FIRST + 1 ? list : list.slice(0, NAME_FIRST);
+  const more = $("nameMore");
+  more.hidden = shown.length === list.length;
+  more.textContent = `더 보기 (${list.length - shown.length})`;
+  more.onclick = () => { nameExpanded = true; renderStep3(); };
+  shown.forEach(([n, why]) => {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "name-opt";
