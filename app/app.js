@@ -325,12 +325,28 @@ async function renderStep4() {
 
 // ---------- 05 공유 카드 ----------
 async function renderStep5() {
-  const c = await makeCard(logoOpts());
-  const url = c.toDataURL("image/png");
-  $("cardImg").src = url;
-  $("downloadBtn").href = url;
-  $("downloadBtn").download = fileNameOf(state.name);
-  $("shareBtn").onclick = () => shareCanvas(c, state.name.trim(), toast);
+  const img = $("cardImg");
+  // 카드가 안 뜰 때 원인을 data- 속성과 콘솔로만 남긴다 (화면 문구는 늘리지 않음)
+  const mark = (st, reason) => {
+    img.dataset.cardState = st;
+    img.dataset.cardReason = reason;
+    if (st !== "ok") console.warn("[card]", reason);
+  };
+  if (!state.name.trim()) { mark("error", "no-name"); return; }
+  try {
+    const c = await makeCard(logoOpts());
+    const url = c.toDataURL("image/png");
+    if (!url || url === "data:,") { mark("error", "canvas-empty"); return; }
+    img.src = url;
+    $("downloadBtn").href = url;
+    $("downloadBtn").download = fileNameOf(state.name);
+    $("shareBtn").onclick = () => shareCanvas(c, state.name.trim(), toast);
+    const fontsOk = document.fonts && document.fonts.check("900 64px Pretendard") && document.fonts.check("64px Anton");
+    img.dataset.cardFonts = fontsOk ? "ok" : "fallback";
+    mark("ok", fontsOk ? "drawn" : "drawn-with-fallback-fonts");
+  } catch (e) {
+    mark("error", "draw-error:" + (e && e.name ? e.name : "unknown"));
+  }
 }
 
 // ---------- 시작 ----------

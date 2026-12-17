@@ -140,7 +140,7 @@ export function drawLogo(canvas, opts) {
     arcText(ctx, ring, cx, cy, R * 0.86, -Math.PI / 2, false);
     ctx.font = "56px Anton, Impact, sans-serif";
     arcText(ctx, "EST. 2026", cx, cy, R * 0.86, Math.PI / 2, true);
-    fit(ctx, txt, fontFor(txt), R * 1.25, 200);
+    fit(ctx, txt, fontFor(txt), R * 1.25, 200, 28); // 긴 이름(20자)이 안쪽 고리를 넘지 않게 최소를 낮춤 (12-17)
     ctx.fillStyle = inner;
     ctx.fillText(txt, cx, cy + 6);
   } else if (opts.style === "tag") {
