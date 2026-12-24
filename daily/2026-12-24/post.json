@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-24",
+  "day": 53,
+  "role": "designer",
+  "version": "v1.10.0",
+  "angle": "버전 업데이트형",
+  "card_headline": "긴 이름을 두 줄로, 크게",
+  "caption": "OWN STREET Day 53 · v1.10.0 (LAB 이야기야)\n\n내가브랜드에서 긴 이름을 지으면 배지 모양에서 너무 작게 보였어. 오늘 진 디자이너가 두 줄로 나눠서 키웠어. 적은 글자는 바꾸지 않았고, 이름을 줄이라는 안내도 없어.\n\n뜻 칸이 낱말 중간에서 끊기지 않게도 고쳤어.\n\n아직 남은 것도 있어. 띄어쓰기 없는 긴 이름은 \"산/책\"처럼 어색하게 갈라지고, 태그 모양 20자는 여전히 작아. 컴퓨터로 폰 폭을 맞춰 본 거라 진짜 폰에서는 못 봤어.\n\n#urbanbeyond #OWNSTREET #내가브랜드",
+  "image_source": "badge-before-after.png",
+  "safety_check": "passed",
+  "image_path": "daily/2026-12-24/hero.jpg"
+}

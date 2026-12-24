@@ -28,7 +28,7 @@ body {
 
 .hero { padding: 34px 0 10px; }
 .hero-kicker { margin: 0 0 4px; font-size: 15px; color: var(--signal); }
-.hero-title { margin: 0; font-size: 56px; line-height: 1.05; font-weight: 900; letter-spacing: -.02em; }
+.hero-title { margin: 0; font-size: 56px; line-height: 1.05; font-weight: 900; letter-spacing: -.02em; word-break: keep-all; overflow-wrap: anywhere; } /* /b/ 의 긴 브랜드 이름이 낱말 중간에서 끊기지 않게 (12-24) */
 .hero-sub { margin: 12px 0 0; font-size: 17px; color: var(--muted); }
 .hero-ai { margin-top: 16px; white-space: normal; text-align: left; }
 .step-help a { color: var(--ink); }
@@ -118,7 +118,7 @@ body {
   font: inherit; background: var(--paper); color: var(--ink); border: var(--line); cursor: pointer; border-radius: 0;
 }
 .name-opt b { flex: none; max-width: 100%; font-size: 20px; font-weight: 900; overflow-wrap: anywhere; }
-.name-opt small { flex: 1 1 8em; min-width: 0; text-align: right; color: var(--muted); font-size: 13px; line-height: 1.4; } /* 뜻 표기가 길면 이름 아래 줄로 내려가고, 이름을 찌그러뜨리지 않는다 (12-13) */
+.name-opt small { flex: 1 1 8em; min-width: 0; text-align: right; color: var(--muted); font-size: 13px; line-height: 1.4; word-break: keep-all; } /* 뜻 표기가 길면 이름 아래 줄로 내려가고, 이름을 찌그러뜨리지 않는다 (12-13) */
 .name-opt[aria-checked="true"] { background: var(--ink); color: var(--paper); box-shadow: var(--shadow); }
 .name-opt[aria-checked="true"] small { color: #c9c9c9; }
 

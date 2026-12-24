@@ -114,6 +114,53 @@ function arcText(ctx, text, cx, cy, r, centerAngle, inward) {
   });
 }
 
+// ---------- 배지 이름: 한 줄로는 너무 작으면 두 줄 (12-24) ----------
+const BADGE_SPLIT_BELOW = 80; // 한 줄 크기가 이보다 작으면 두 줄을 시도한다 (고리 글자 64px 의 1.25배)
+const charsOf = (s) => (typeof Intl !== "undefined" && Intl.Segmenter
+  ? [...new Intl.Segmenter("ko", { granularity: "grapheme" }).segment(s)].map((x) => x.segment)
+  : [...s]);
+
+// 글자는 바꾸지 않고 줄만 나눈다. 띄어쓰기가 있으면 두 줄 폭이 가장 고른 자리에서, 없으면 가운데에서.
+function splitName(ctx, text) {
+  const words = text.split(/\s+/);
+  if (words.length > 1) {
+    const widest = (pair) => Math.max(...pair.map((t) => ctx.measureText(t).width));
+    return words.slice(1)
+      .map((_, i) => [words.slice(0, i + 1).join(" "), words.slice(i + 1).join(" ")])
+      .reduce((best, pair) => (widest(pair) < widest(best) ? pair : best));
+  }
+  const chars = charsOf(text);
+  if (chars.length < 2) return null;
+  const mid = Math.ceil(chars.length / 2);
+  return [chars.slice(0, mid).join(""), chars.slice(mid).join("")];
+}
+
+// 안쪽 고리(반지름 inR) 안에 이름을 그린다. 색(fillStyle)은 부르는 쪽에서 정한다.
+function badgeName(ctx, text, cx, cy, R, inR) {
+  const font = fontFor(text);
+  const one = fit(ctx, text, font, R * 1.25, 200, 28);
+  if (one < BADGE_SPLIT_BELOW) {
+    ctx.font = font(100);
+    const lines = splitName(ctx, text);
+    if (lines) {
+      // 두 줄의 바깥 모서리가 고리 안에 들어오는 가장 큰 크기
+      let px = 160;
+      for (; px > one; px -= 4) {
+        ctx.font = font(px);
+        const half = Math.max(...lines.map((t) => ctx.measureText(t).width)) / 2;
+        if (Math.hypot(half, px * 1.04) <= inR) break;
+      }
+      if (px > one) {
+        ctx.fillText(lines[0], cx, cy - px * 0.58 + 6);
+        ctx.fillText(lines[1], cx, cy + px * 0.58 + 6);
+        return;
+      }
+      ctx.font = font(one);
+    }
+  }
+  ctx.fillText(text, cx, cy + 6);
+}
+
 // opts: { name, color(#hex), personEn, style }
 export function drawLogo(canvas, opts) {
   const ctx = canvas.getContext("2d");
@@ -140,9 +187,8 @@ export function drawLogo(canvas, opts) {
     arcText(ctx, ring, cx, cy, R * 0.86, -Math.PI / 2, false);
     ctx.font = "56px Anton, Impact, sans-serif";
     arcText(ctx, "EST. 2026", cx, cy, R * 0.86, Math.PI / 2, true);
-    fit(ctx, txt, fontFor(txt), R * 1.25, 200, 28); // 긴 이름(20자)이 안쪽 고리를 넘지 않게 최소를 낮춤 (12-17)
     ctx.fillStyle = inner;
-    ctx.fillText(txt, cx, cy + 6);
+    badgeName(ctx, txt, cx, cy, R, R * 0.72 - 18); // 18 = 고리 선 두께 절반 + 여백
   } else if (opts.style === "tag") {
     ctx.save();
     ctx.translate(W / 2, H / 2);
